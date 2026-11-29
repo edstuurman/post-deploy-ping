@@ -1,0 +1,53 @@
+{
+  "name": "post-deploy-ping",
+  "version": "1.0.0",
+  "description": "Zero-dependency CLI, GitHub Composite Action, and GitLab CI/CD Component for post-deploy IndexNow search indexing pings and Internet Archive Wayback Machine snapshots.",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Ed Stuurman",
+    "url": "https://www.stuurman.com"
+  },
+  "homepage": "https://github.com/edstuurman/post-deploy-ping#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/edstuurman/post-deploy-ping.git"
+  },
+  "bugs": {
+    "url": "https://github.com/edstuurman/post-deploy-ping/issues"
+  },
+  "keywords": [
+    "indexnow",
+    "wayback-machine",
+    "internet-archive",
+    "seo",
+    "static-site",
+    "post-deploy",
+    "sitemap",
+    "github-action",
+    "gitlab-ci",
+    "cli",
+    "zero-dependency"
+  ],
+  "bin": {
+    "post-deploy-ping": "bin/post-deploy-ping.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

@@ -1,0 +1,46 @@
+stages:
+  - test
+  - release
+
+include:
+  - component: $CI_SERVER_FQDN/$CI_PROJECT_PATH/ping@$CI_COMMIT_SHA
+    inputs:
+      job_name: component-smoke-test
+      stage: test
+      bin_path: ./bin/post-deploy-ping.mjs
+      sitemap: ./site-dist/sitemap-0.xml
+      indexnow: true
+      indexnow_key: '0123456789abcdef0123456789abcdef'
+      wayback: true
+      wayback_limit: '2'
+      dry_run: true
+      json: true
+
+unit-tests:
+  stage: test
+  image: node:22-alpine
+  script:
+    - npm test
+
+component-smoke-test:
+  before_script:
+    - |
+      mkdir -p site-dist
+      cat <<'EOF' > site-dist/sitemap-0.xml
+      <?xml version="1.0" encoding="UTF-8"?>
+      <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+        <url><loc>https://www.example.com/</loc><lastmod>2026-11-01</lastmod></url>
+        <url><loc>https://www.example.com/blog/launch/</loc><lastmod>2026-11-28</lastmod></url>
+      </urlset>
+      EOF
+
+create-release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^[0-9]+\.[0-9]+\.[0-9]+$/
+  script:
+    - echo "Publishing GitLab CI/CD Component release $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    description: "Release $CI_COMMIT_TAG of post-deploy-ping GitLab CI/CD Component"

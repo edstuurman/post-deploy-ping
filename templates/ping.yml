@@ -1,0 +1,185 @@
+spec:
+  inputs:
+    job_name:
+      type: string
+      default: 'post-deploy-ping'
+      description: 'Name of the generated GitLab CI/CD job.'
+    stage:
+      type: string
+      default: 'deploy'
+      description: 'Pipeline stage for the post-deploy ping job.'
+    image:
+      type: string
+      default: 'node:22-alpine'
+      description: 'Container image with Node.js >= 18.'
+    version:
+      type: string
+      default: '1.0.0'
+      description: 'npm package version of post-deploy-ping to execute via npx when bin_path is empty.'
+    bin_path:
+      type: string
+      default: ''
+      description: 'Optional local path to bin/post-deploy-ping.mjs (skips npx download when set).'
+    sitemap:
+      type: string
+      default: ''
+      description: 'Local XML sitemap path or HTTP(S) sitemap / sitemap-index URL.'
+    urls:
+      type: string
+      default: ''
+      description: 'Optional space- or newline-separated explicit URLs.'
+    host:
+      type: string
+      default: ''
+      description: 'Override IndexNow host (defaults to first URL hostname).'
+    indexnow:
+      type: boolean
+      default: false
+      description: 'Enable IndexNow submission (auto-enabled if indexnow_key is set).'
+    indexnow_key:
+      type: string
+      default: '$INDEXNOW_KEY'
+      description: 'IndexNow verification key (defaults to $INDEXNOW_KEY CI/CD variable).'
+    key_location:
+      type: string
+      default: ''
+      description: 'Custom IndexNow key file URL.'
+    indexnow_endpoint:
+      type: string
+      default: ''
+      description: 'Custom IndexNow API endpoint.'
+    wayback:
+      type: boolean
+      default: false
+      description: 'Enable Internet Archive Wayback Machine snapshots.'
+    wayback_limit:
+      type: string
+      default: '5'
+      description: 'Maximum number of sitemap URLs to snapshot on Wayback Machine.'
+    wayback_match:
+      type: string
+      default: ''
+      description: 'Optional regex filter applied to sitemap URLs before Wayback limit.'
+    wayback_endpoint:
+      type: string
+      default: ''
+      description: 'Custom Wayback Machine Save endpoint.'
+    delay_ms:
+      type: string
+      default: '1500'
+      description: 'Delay in milliseconds between Wayback Machine requests.'
+    user_agent:
+      type: string
+      default: ''
+      description: 'Custom User-Agent header.'
+    dry_run:
+      type: boolean
+      default: false
+      description: 'Resolve URLs and print plan without making network writes.'
+    strict:
+      type: boolean
+      default: false
+      description: 'Fail the job if any IndexNow or Wayback request errors or hits 429.'
+    json:
+      type: boolean
+      default: false
+      description: 'Print machine-readable JSON output.'
+    quiet:
+      type: boolean
+      default: false
+      description: 'Suppress informational stdout unless json is enabled.'
+---
+"$[[ inputs.job_name ]]":
+  stage: "$[[ inputs.stage ]]"
+  image: "$[[ inputs.image ]]"
+  variables:
+    PING_VERSION: "$[[ inputs.version ]]"
+    PING_BIN_PATH: "$[[ inputs.bin_path ]]"
+    INPUT_SITEMAP: "$[[ inputs.sitemap ]]"
+    INPUT_URLS: "$[[ inputs.urls ]]"
+    INPUT_HOST: "$[[ inputs.host ]]"
+    INPUT_INDEXNOW: "$[[ inputs.indexnow ]]"
+    INPUT_INDEXNOW_KEY: "$[[ inputs.indexnow_key ]]"
+    INPUT_KEY_LOCATION: "$[[ inputs.key_location ]]"
+    INPUT_INDEXNOW_ENDPOINT: "$[[ inputs.indexnow_endpoint ]]"
+    INPUT_WAYBACK: "$[[ inputs.wayback ]]"
+    INPUT_WAYBACK_LIMIT: "$[[ inputs.wayback_limit ]]"
+    INPUT_WAYBACK_MATCH: "$[[ inputs.wayback_match ]]"
+    INPUT_WAYBACK_ENDPOINT: "$[[ inputs.wayback_endpoint ]]"
+    INPUT_DELAY_MS: "$[[ inputs.delay_ms ]]"
+    INPUT_USER_AGENT: "$[[ inputs.user_agent ]]"
+    INPUT_DRY_RUN: "$[[ inputs.dry_run ]]"
+    INPUT_STRICT: "$[[ inputs.strict ]]"
+    INPUT_JSON: "$[[ inputs.json ]]"
+    INPUT_QUIET: "$[[ inputs.quiet ]]"
+  script:
+    - |
+      set -eu
+      is_true() {
+        case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+          true|1) return 0 ;;
+          *) return 1 ;;
+        esac
+      }
+
+      set --
+      if [ -n "${INPUT_SITEMAP:-}" ]; then
+        set -- "$@" --sitemap "$INPUT_SITEMAP"
+      fi
+      if [ -n "${INPUT_URLS:-}" ]; then
+        for token in $(printf '%s' "$INPUT_URLS" | tr ',\n\t' '   '); do
+          if [ -n "$token" ]; then
+            set -- "$@" --url "$token"
+          fi
+        done
+      fi
+      if [ -n "${INPUT_HOST:-}" ]; then
+        set -- "$@" --host "$INPUT_HOST"
+      fi
+      if is_true "${INPUT_INDEXNOW:-false}"; then
+        set -- "$@" --indexnow
+      fi
+      if [ -n "${INPUT_INDEXNOW_KEY:-}" ]; then
+        set -- "$@" --indexnow-key "$INPUT_INDEXNOW_KEY"
+      fi
+      if [ -n "${INPUT_KEY_LOCATION:-}" ]; then
+        set -- "$@" --key-location "$INPUT_KEY_LOCATION"
+      fi
+      if [ -n "${INPUT_INDEXNOW_ENDPOINT:-}" ]; then
+        set -- "$@" --indexnow-endpoint "$INPUT_INDEXNOW_ENDPOINT"
+      fi
+      if is_true "${INPUT_WAYBACK:-false}"; then
+        set -- "$@" --wayback
+      fi
+      if [ -n "${INPUT_WAYBACK_LIMIT:-}" ]; then
+        set -- "$@" --wayback-limit "$INPUT_WAYBACK_LIMIT"
+      fi
+      if [ -n "${INPUT_WAYBACK_MATCH:-}" ]; then
+        set -- "$@" --wayback-match "$INPUT_WAYBACK_MATCH"
+      fi
+      if [ -n "${INPUT_WAYBACK_ENDPOINT:-}" ]; then
+        set -- "$@" --wayback-endpoint "$INPUT_WAYBACK_ENDPOINT"
+      fi
+      if [ -n "${INPUT_DELAY_MS:-}" ]; then
+        set -- "$@" --delay-ms "$INPUT_DELAY_MS"
+      fi
+      if [ -n "${INPUT_USER_AGENT:-}" ]; then
+        set -- "$@" --user-agent "$INPUT_USER_AGENT"
+      fi
+      if is_true "${INPUT_DRY_RUN:-false}"; then
+        set -- "$@" --dry-run
+      fi
+      if is_true "${INPUT_STRICT:-false}"; then
+        set -- "$@" --strict
+      fi
+      if is_true "${INPUT_JSON:-false}"; then
+        set -- "$@" --json
+      fi
+      if is_true "${INPUT_QUIET:-false}"; then
+        set -- "$@" --quiet
+      fi
+
+      if [ -n "${PING_BIN_PATH:-}" ]; then
+        exec node "$PING_BIN_PATH" "$@"
+      fi
+      exec npx --yes "post-deploy-ping@${PING_VERSION:-1.0.0}" "$@"

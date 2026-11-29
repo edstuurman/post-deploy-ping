@@ -1,0 +1,166 @@
+name: 'Post-Deploy Ping'
+description: 'Zero-dependency IndexNow search indexing ping and Internet Archive Wayback Machine snapshot dispatcher.'
+author: 'Edouard Stuurman'
+
+branding:
+  icon: 'radio'
+  color: 'blue'
+
+inputs:
+  sitemap:
+    description: 'Local XML sitemap path or HTTP(S) sitemap / sitemap-index URL.'
+    required: false
+    default: ''
+  urls:
+    description: 'Optional newline- or space-separated explicit URLs to submit.'
+    required: false
+    default: ''
+  host:
+    description: 'Override IndexNow host (defaults to the hostname of the first URL).'
+    required: false
+    default: ''
+  indexnow:
+    description: 'Enable IndexNow submission (auto-enabled when indexnow-key or INDEXNOW_KEY is provided).'
+    required: false
+    default: 'false'
+  indexnow-key:
+    description: 'IndexNow verification key (falls back to INDEXNOW_KEY environment variable).'
+    required: false
+    default: ''
+  key-location:
+    description: 'Custom IndexNow key file URL (defaults to https://<host>/<key>.txt).'
+    required: false
+    default: ''
+  indexnow-endpoint:
+    description: 'Custom IndexNow API endpoint.'
+    required: false
+    default: ''
+  wayback:
+    description: 'Enable Internet Archive Wayback Machine snapshots.'
+    required: false
+    default: 'false'
+  wayback-limit:
+    description: 'Maximum number of sitemap URLs to snapshot on Wayback Machine.'
+    required: false
+    default: '5'
+  wayback-match:
+    description: 'Optional regex filter applied to sitemap URLs before Wayback limit.'
+    required: false
+    default: ''
+  wayback-endpoint:
+    description: 'Custom Wayback Machine Save endpoint.'
+    required: false
+    default: ''
+  delay-ms:
+    description: 'Delay in milliseconds between Wayback Machine requests.'
+    required: false
+    default: '1500'
+  user-agent:
+    description: 'Custom User-Agent header for HTTP requests.'
+    required: false
+    default: ''
+  dry-run:
+    description: 'Resolve URLs and print execution plan without making network writes.'
+    required: false
+    default: 'false'
+  strict:
+    description: 'Fail the step if any IndexNow or Wayback Machine request errors or hits 429.'
+    required: false
+    default: 'false'
+  json:
+    description: 'Print machine-readable JSON output.'
+    required: false
+    default: 'false'
+  quiet:
+    description: 'Suppress informational stdout unless json is enabled.'
+    required: false
+    default: 'false'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run post-deploy-ping
+      shell: bash
+      env:
+        INPUT_SITEMAP: ${{ inputs.sitemap }}
+        INPUT_URLS: ${{ inputs.urls }}
+        INPUT_HOST: ${{ inputs.host }}
+        INPUT_INDEXNOW: ${{ inputs.indexnow }}
+        INPUT_INDEXNOW_KEY: ${{ inputs.indexnow-key }}
+        INPUT_KEY_LOCATION: ${{ inputs.key-location }}
+        INPUT_INDEXNOW_ENDPOINT: ${{ inputs.indexnow-endpoint }}
+        INPUT_WAYBACK: ${{ inputs.wayback }}
+        INPUT_WAYBACK_LIMIT: ${{ inputs.wayback-limit }}
+        INPUT_WAYBACK_MATCH: ${{ inputs.wayback-match }}
+        INPUT_WAYBACK_ENDPOINT: ${{ inputs.wayback-endpoint }}
+        INPUT_DELAY_MS: ${{ inputs.delay-ms }}
+        INPUT_USER_AGENT: ${{ inputs.user-agent }}
+        INPUT_DRY_RUN: ${{ inputs.dry-run }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_JSON: ${{ inputs.json }}
+        INPUT_QUIET: ${{ inputs.quiet }}
+      run: |
+        set -euo pipefail
+        is_true() {
+          case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+            true|1) return 0 ;;
+            *) return 1 ;;
+          esac
+        }
+
+        args=()
+        if [ -n "${INPUT_SITEMAP:-}" ]; then
+          args+=(--sitemap "$INPUT_SITEMAP")
+        fi
+        if [ -n "${INPUT_URLS:-}" ]; then
+          while IFS= read -r token; do
+            [ -n "$token" ] && args+=(--url "$token")
+          done < <(printf '%s\n' "$INPUT_URLS" | tr ' ,\t' '\n')
+        fi
+        if [ -n "${INPUT_HOST:-}" ]; then
+          args+=(--host "$INPUT_HOST")
+        fi
+        if is_true "${INPUT_INDEXNOW:-false}"; then
+          args+=(--indexnow)
+        fi
+        if [ -n "${INPUT_INDEXNOW_KEY:-}" ]; then
+          args+=(--indexnow-key "$INPUT_INDEXNOW_KEY")
+        fi
+        if [ -n "${INPUT_KEY_LOCATION:-}" ]; then
+          args+=(--key-location "$INPUT_KEY_LOCATION")
+        fi
+        if [ -n "${INPUT_INDEXNOW_ENDPOINT:-}" ]; then
+          args+=(--indexnow-endpoint "$INPUT_INDEXNOW_ENDPOINT")
+        fi
+        if is_true "${INPUT_WAYBACK:-false}"; then
+          args+=(--wayback)
+        fi
+        if [ -n "${INPUT_WAYBACK_LIMIT:-}" ]; then
+          args+=(--wayback-limit "$INPUT_WAYBACK_LIMIT")
+        fi
+        if [ -n "${INPUT_WAYBACK_MATCH:-}" ]; then
+          args+=(--wayback-match "$INPUT_WAYBACK_MATCH")
+        fi
+        if [ -n "${INPUT_WAYBACK_ENDPOINT:-}" ]; then
+          args+=(--wayback-endpoint "$INPUT_WAYBACK_ENDPOINT")
+        fi
+        if [ -n "${INPUT_DELAY_MS:-}" ]; then
+          args+=(--delay-ms "$INPUT_DELAY_MS")
+        fi
+        if [ -n "${INPUT_USER_AGENT:-}" ]; then
+          args+=(--user-agent "$INPUT_USER_AGENT")
+        fi
+        if is_true "${INPUT_DRY_RUN:-false}"; then
+          args+=(--dry-run)
+        fi
+        if is_true "${INPUT_STRICT:-false}"; then
+          args+=(--strict)
+        fi
+        if is_true "${INPUT_JSON:-false}"; then
+          args+=(--json)
+        fi
+        if is_true "${INPUT_QUIET:-false}"; then
+          args+=(--quiet)
+        fi
+
+        exec node "${{ github.action_path }}/bin/post-deploy-ping.mjs" "${args[@]}"

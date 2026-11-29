@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18, 20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run unit & CLI tests
+        run: npm test
+
+      - name: Verify CLI dry-run smoke check
+        run: >
+          node bin/post-deploy-ping.mjs
+          --url https://www.example.com/
+          --url https://www.example.com/about/
+          --indexnow
+          --indexnow-key 0123456789abcdef0123456789abcdef
+          --wayback
+          --dry-run
+          --json
+
+  action-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Create sample sitemap fixture
+        run: |
+          mkdir -p .tmp-site
+          cat <<'EOF' > .tmp-site/sitemap.xml
+          <?xml version="1.0" encoding="UTF-8"?>
+          <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+            <url><loc>https://www.example.com/</loc><lastmod>2026-11-01</lastmod></url>
+            <url><loc>https://www.example.com/blog/hello/</loc><lastmod>2026-11-28</lastmod></url>
+          </urlset>
+          EOF
+
+      - name: Smoke-test composite GitHub Action (--dry-run)
+        uses: ./
+        with:
+          sitemap: ./.tmp-site/sitemap.xml
+          indexnow: 'true'
+          indexnow-key: '0123456789abcdef0123456789abcdef'
+          wayback: 'true'
+          wayback-limit: '2'
+          dry-run: 'true'
+          json: 'true'
